@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="Vulcan3.vcxproj" Id="e3af788b-5bab-46e8-8f7a-7d4b217d74d0" />
+</Solution>
