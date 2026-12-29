@@ -28,6 +28,30 @@ inline void UiUpdate()
     ImGui_ImplGlfw_NewFrame();
     ImGui::NewFrame();
 
+    // === FPS-счётчик ===
+    static float fpsAccumTime = 0.0f;
+    static int   fpsAccumFrames = 0;
+    static float avgFps = 0.0f;
+
+    float currentTime = (float)glfwGetTime();
+    static float lastTime = currentTime;
+    float deltaTime = currentTime - lastTime;
+    lastTime = currentTime;
+
+    fpsAccumTime += deltaTime;
+    fpsAccumFrames++;
+
+    if (fpsAccumTime >= 0.5f) {
+        avgFps = (float)fpsAccumFrames / fpsAccumTime;
+        fpsAccumTime = 0.0f;
+        fpsAccumFrames = 0;
+    }
+
+    ImGui::Begin("Performance");
+    ImGui::Text("Average FPS (0.5s): %.1f", avgFps);
+    ImGui::Text("Frame time: %.3f ms", (avgFps > 0.0f) ? (1000.0f / avgFps) : 0.0f);
+    ImGui::End();
+
 
     float distance = 5.0f;
     glm::vec3 a = camera.position + glm::normalize(camera.front) * distance;

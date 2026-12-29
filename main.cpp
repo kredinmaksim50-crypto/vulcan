@@ -162,6 +162,7 @@ int main() {
         scene.createPlane(0.0f, -3.0f, 0.0f, 100.0f, glm::vec3(1.0f), &testFloor);
 
 
+
         selectModel(0);
     }
     
@@ -251,6 +252,12 @@ int main() {
         vkDestroySampler(ctx.device, samplers, nullptr);
         samplers = VK_NULL_HANDLE;
     }
+
+    if (samplers2 != VK_NULL_HANDLE) {
+        vkDestroySampler(ctx.device, samplers2, nullptr);
+        samplers2 = VK_NULL_HANDLE;
+    }
+
     if (ImageViewss != VK_NULL_HANDLE) {
         vkDestroyImageView(ctx.device, ImageViewss, nullptr);
         ImageViewss = VK_NULL_HANDLE;

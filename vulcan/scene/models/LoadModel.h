@@ -66,9 +66,10 @@ MeshData GeneratePlaneMesh(float size, const glm::vec3& color = glm::vec3(1.0f))
 
 // Не забудьте подключить в начале файла
 
-MeshData GenerateLoadModelMesh(const std::string& filepath, const glm::vec3& defaultColor = glm::vec3(1.0f));
+MeshData GenerateLoadModelMesh(const aiScene* scene, const glm::vec3& defaultColor = glm::vec3(1.0f));
 
-TextureData LoadModelTextureData(const std::string& filePath, aiTextureType type, VkFormat format);
+TextureData LoadModelTextureData(const aiScene* scene, const std::filesystem::path& modelDir, aiTextureType type, VkFormat format);
+
 
 
 

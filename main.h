@@ -84,6 +84,9 @@ inline VkBuffer shadowUboBuffer = VK_NULL_HANDLE;
 inline VkImageView ImageViewss;
 inline VkImage ImageViews;
 inline VkSampler samplers;
+inline VkSampler samplers2;
+inline VkImageView cascadeImageViews[3];
+
 
 
 #include "vulcan/scene/models/Scene.h"

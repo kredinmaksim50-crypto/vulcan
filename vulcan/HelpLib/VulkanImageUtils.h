@@ -18,6 +18,7 @@ struct ImageCreateConfig {
 
     uint32_t width = 0;
     uint32_t height = 0;
+    uint32_t arrayLayers = 1;
     VkFormat format = VK_FORMAT_UNDEFINED;
     VkImageUsageFlags usage = 0;
 
@@ -73,7 +74,7 @@ inline void createImage(const ImageCreateConfig& config, VkImage& outImage, VkDe
     imageInfo.extent.height = config.height;
     imageInfo.extent.depth = 1;
     imageInfo.mipLevels = config.mipLevels;
-    imageInfo.arrayLayers = 1;
+    imageInfo.arrayLayers = config.arrayLayers;
     imageInfo.format = config.format;
     imageInfo.tiling = config.tiling;
     imageInfo.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;

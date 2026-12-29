@@ -57,9 +57,6 @@
     <ClCompile Include="vulcan\Pipeline\ShadowPipeline.cpp">
       <Filter>Исходные файлы</Filter>
     </ClCompile>
-    <ClCompile Include="vulcan\render\drawFrame.h">
-      <Filter>Исходные файлы</Filter>
-    </ClCompile>
     <ClCompile Include="vulcan\scene\models\LoadModel.cpp">
       <Filter>Исходные файлы</Filter>
     </ClCompile>
@@ -127,6 +124,9 @@
     </ClInclude>
     <ClInclude Include="vulcan\scene\models\HelperModel2Level\HelperModel2Level.h">
       <Filter>Файлы заголовков</Filter>
+    </ClInclude>
+    <ClInclude Include="vulcan\render\drawFrame.h">
+      <Filter>Исходные файлы</Filter>
     </ClInclude>
   </ItemGroup>
 </Project>

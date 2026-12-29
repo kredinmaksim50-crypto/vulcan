@@ -12,11 +12,15 @@ struct PBRMaterialUBO {
 };
 
 
- struct ShadowUBO {
-	glm::mat4 lightSpaceMatrix;
-	glm::vec4 lightDir;
-	glm::vec4 cameraPos;// xyz = направление ОТ поверхности К солнцу
+struct ShadowUBO {
+	glm::vec4 cascadeSplits;	 // x = 12.0, y = 40.0, z = 120.0, w = 0.0
+	glm::vec4 cascadeRadii;			// x = radius0, y = radius1, z = radius2, w = 0.0
+	glm::mat4 cascadeMatrices[3];  // 3 матрицы для каждого каскада
+	glm::mat4 cameraView;          // Матрица вида камеры (нужна для расчёта глубины каскада)
+	glm::vec4 lightDir;            // xyz = направление ОТ поверхности К солнцу
+	glm::vec4 cameraPos;           // xyz = позиция камеры
 };
+
  
  TextureData CreateWhiteDummyTexture();
  TextureData CreateNormalDummyTexture();
@@ -111,25 +115,32 @@ struct PBRMaterialUBO {
 	}
 
 
+	VkDescriptorSetLayoutBinding bindings[3]{};
 
-	VkDescriptorSetLayoutBinding bindings[2]{};
-	// binding 0: сама карта теней (sampler2DShadow во фрагментном шейдере)
+	// binding 0: compare sampler (как было)
 	bindings[0].binding = 0;
 	bindings[0].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
 	bindings[0].descriptorCount = 1;
 	bindings[0].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
 	bindings[0].pImmutableSamplers = nullptr;
 
-	// binding 1: матрица солнца и направление света (Uniform Buffer в вершинном шейдере)
+	// binding 1: uniform buffer (как было — НЕ трогаем)
 	bindings[1].binding = 1;
 	bindings[1].descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER;
 	bindings[1].descriptorCount = 1;
-	bindings[1].stageFlags = VK_SHADER_STAGE_VERTEX_BIT;
+	bindings[1].stageFlags = VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT; 
 	bindings[1].pImmutableSamplers = nullptr;
+
+	// binding 2: raw sampler (новый — на свободный binding)
+	bindings[2].binding = 2;
+	bindings[2].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+	bindings[2].descriptorCount = 1;
+	bindings[2].stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT;
+	bindings[2].pImmutableSamplers = nullptr;
 
 	VkDescriptorSetLayoutCreateInfo layoutInfo{};
 	layoutInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
-	layoutInfo.bindingCount = 2; // Теперь здесь 2 биндинга
+	layoutInfo.bindingCount = 3;
 	layoutInfo.pBindings = bindings;
 
 	if (vkCreateDescriptorSetLayout(ctx.device, &layoutInfo, nullptr, &shadowSetLayout) != VK_SUCCESS) {
@@ -144,42 +155,84 @@ struct PBRMaterialUBO {
  inline void createBufferForShadow(VulkanContext ctx)
 {
 
-	VkImage outImage = VK_NULL_HANDLE;
+	 VkImage outImage = VK_NULL_HANDLE;
 
-	ImageCreateConfig shadowImageConfig{};
-	shadowImageConfig.physicalDevice = ctx.physicalDevice;
-	shadowImageConfig.device = ctx.device;
-	shadowImageConfig.width = 4096;
-	shadowImageConfig.height = 4096;
-	shadowImageConfig.format = VK_FORMAT_D32_SFLOAT;
-	shadowImageConfig.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+	 ImageCreateConfig shadowImageConfig{};
+	 shadowImageConfig.physicalDevice = ctx.physicalDevice;
+	 shadowImageConfig.device = ctx.device;
+	 shadowImageConfig.width = 4096;
+	 shadowImageConfig.height = 4096;
+	 shadowImageConfig.arrayLayers = 3; // <-- Добавь это поле в структуру ImageCreateConfig и передай в VkImageCreateInfo!
+	 shadowImageConfig.format = VK_FORMAT_D32_SFLOAT;
+	 shadowImageConfig.usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
 
-	createImage(shadowImageConfig, outImage, shadowImageMemory);
+	 createImage(shadowImageConfig, outImage, shadowImageMemory);
 
-	ImageViewCreateConfig shadowImageViewConfig{};
-	shadowImageViewConfig.device = ctx.device;
-	shadowImageViewConfig.image = outImage;
-	shadowImageViewConfig.format = VK_FORMAT_D32_SFLOAT;
-	shadowImageViewConfig.aspectFlags = VK_IMAGE_ASPECT_DEPTH_BIT;
+	 // 1. Общий View (2D_ARRAY) для чтения всех 3 слоёв во фрагментном шейдере
+	 VkImageViewCreateInfo arrayViewInfo{};
+	 arrayViewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+	 arrayViewInfo.image = outImage;
+	 arrayViewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
+	 arrayViewInfo.format = VK_FORMAT_D32_SFLOAT;
+	 arrayViewInfo.subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+	 arrayViewInfo.subresourceRange.baseMipLevel = 0;
+	 arrayViewInfo.subresourceRange.levelCount = 1;
+	 arrayViewInfo.subresourceRange.baseArrayLayer = 0;
+	 arrayViewInfo.subresourceRange.layerCount = 3;
 
-	SamplerCreateConfig shadowSamplerConfig{};
-	shadowSamplerConfig.device = ctx.device;
-	shadowSamplerConfig.magFilter = VK_FILTER_LINEAR;
-	shadowSamplerConfig.minFilter = VK_FILTER_LINEAR;
-	shadowSamplerConfig.addressMode = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER;
-	shadowSamplerConfig.anisotropyEnable = VK_FALSE;
-	shadowSamplerConfig.maxAnisotropy = 1.0f;
-	shadowSamplerConfig.borderColor = VK_BORDER_COLOR_FLOAT_OPAQUE_WHITE;
-	shadowSamplerConfig.compareEnable = VK_TRUE;
-	shadowSamplerConfig.compareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
+	 VkImageView ImageView = VK_NULL_HANDLE;
+	 if (vkCreateImageView(ctx.device, &arrayViewInfo, nullptr, &ImageView) != VK_SUCCESS) {
+		 throw std::runtime_error("Не удалось создать array ImageView для теней!");
+	 }
+
+	 // 2. Три отдельных View (по 1 слою) для отрисовки каждого каскада в Shadow Pass
+	 for (uint32_t i = 0; i < 3; ++i) {
+		 VkImageViewCreateInfo layerViewInfo{};
+		 layerViewInfo.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+		 layerViewInfo.image = outImage;
+		 layerViewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+		 layerViewInfo.format = VK_FORMAT_D32_SFLOAT;
+		 layerViewInfo.subresourceRange.aspectMask = VK_IMAGE_ASPECT_DEPTH_BIT;
+		 layerViewInfo.subresourceRange.baseMipLevel = 0;
+		 layerViewInfo.subresourceRange.levelCount = 1;
+		 layerViewInfo.subresourceRange.baseArrayLayer = i;
+		 layerViewInfo.subresourceRange.layerCount = 1;
+
+		 if (vkCreateImageView(ctx.device, &layerViewInfo, nullptr, &cascadeImageViews[i]) != VK_SUCCESS) {
+			 throw std::runtime_error("Не удалось создать layer ImageView для каскада!");
+		 }
+	 }
+
+	 SamplerCreateConfig shadowSamplerConfig{};
+	 shadowSamplerConfig.device = ctx.device;
+	 shadowSamplerConfig.magFilter = VK_FILTER_LINEAR;
+	 shadowSamplerConfig.minFilter = VK_FILTER_LINEAR;
+	 shadowSamplerConfig.addressMode = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER;
+	 shadowSamplerConfig.anisotropyEnable = VK_FALSE;
+	 shadowSamplerConfig.maxAnisotropy = 1.0f;
+	 shadowSamplerConfig.borderColor = VK_BORDER_COLOR_FLOAT_OPAQUE_WHITE;
+	 shadowSamplerConfig.compareEnable = VK_TRUE;
+	 shadowSamplerConfig.compareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
+
+	 SamplerCreateConfig shadowRawSamplerConfig{};
+	 shadowRawSamplerConfig.device = ctx.device;
+	 shadowRawSamplerConfig.magFilter = VK_FILTER_NEAREST;
+	 shadowRawSamplerConfig.minFilter = VK_FILTER_NEAREST;
+	 shadowRawSamplerConfig.addressMode = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER;
+	 shadowRawSamplerConfig.anisotropyEnable = VK_FALSE;
+	 shadowRawSamplerConfig.maxAnisotropy = 1.0f;
+	 shadowRawSamplerConfig.borderColor = VK_BORDER_COLOR_FLOAT_OPAQUE_WHITE;
+	 shadowRawSamplerConfig.compareEnable = VK_FALSE;
+
+	 VkSampler sampler = createSampler(shadowSamplerConfig);
+	 VkSampler sampler2 = createSampler(shadowRawSamplerConfig);
+
+	 ImageViewss = ImageView;
+	 ImageViews = outImage;
+	 samplers = sampler;
+	 samplers2 = sampler2;
 
 
-	VkImageView ImageView = createImageView(shadowImageViewConfig);
-	VkSampler sampler = createSampler(shadowSamplerConfig);
-
-	ImageViewss = ImageView;
-	ImageViews = outImage;
-	samplers = sampler;
 
 	// =========================================================
 // 1. СНАЧАЛА создаём Uniform Buffer для данных солнца
@@ -225,6 +278,7 @@ struct PBRMaterialUBO {
 	vkBindBufferMemory(ctx.device, shadowUboBuffer, shadowUboMemory, 0);
 	vkMapMemory(ctx.device, shadowUboMemory, 0, uboSize, 0, &shadowUboMapped);
 
+
 	// =========================================================
 	// 2. ТЕПЕРЬ выделяем и заполняем DescriptorSet (сразу 2 биндинга)
 	// =========================================================
@@ -250,7 +304,12 @@ struct PBRMaterialUBO {
 	uboBufferInfo.offset = 0;
 	uboBufferInfo.range = sizeof(ShadowUBO);
 
-	VkWriteDescriptorSet descriptorWrites[2]{};
+	VkDescriptorImageInfo rawImageInfo{};
+	rawImageInfo.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;;
+	rawImageInfo.imageView = ImageView;              // ← та же текстура
+	rawImageInfo.sampler = samplers2;
+
+	VkWriteDescriptorSet descriptorWrites[3]{};
 
 	descriptorWrites[0].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
 	descriptorWrites[0].dstSet = shadowDescriptorSet;
@@ -266,7 +325,14 @@ struct PBRMaterialUBO {
 	descriptorWrites[1].descriptorCount = 1;
 	descriptorWrites[1].pBufferInfo = &uboBufferInfo;
 
-	vkUpdateDescriptorSets(ctx.device, 2, descriptorWrites, 0, nullptr);
+	descriptorWrites[2].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+	descriptorWrites[2].dstSet = shadowDescriptorSet;
+	descriptorWrites[2].dstBinding = 2;
+	descriptorWrites[2].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+	descriptorWrites[2].descriptorCount = 1;
+	descriptorWrites[2].pImageInfo = &rawImageInfo;
+
+	vkUpdateDescriptorSets(ctx.device, 3, descriptorWrites, 0, nullptr);
 
 }
 

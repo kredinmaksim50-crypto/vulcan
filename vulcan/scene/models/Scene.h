@@ -122,20 +122,38 @@ public:
     }
 
     void createMyModel(std::string FileLocate, float x, float y, float z, float size = 0.5f, const glm::vec3& color = glm::vec3(1.0f)) {
+
+
+        std::cout << "[0] Reading file once...\n";
+        Assimp::Importer importer;
+        unsigned int flags = aiProcess_Triangulate |
+            aiProcess_GenSmoothNormals |
+            aiProcess_JoinIdenticalVertices;
+
+        std::u8string u8path = std::filesystem::path(FileLocate).u8string();
+        std::string utf8Str(reinterpret_cast<const char*>(u8path.data()), u8path.size());
+        const aiScene* scene = importer.ReadFile(utf8Str, flags);
+
+        if (!scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE || !scene->mRootNode) {
+            throw std::runtime_error("Ошибка Assimp: " + std::string(importer.GetErrorString()));
+        }
+
+        std::filesystem::path modelDir = std::filesystem::path(FileLocate).parent_path();
+
         std::cout << "[1] Start mesh\n";
-        MeshData mesh = GenerateLoadModelMesh(FileLocate, color);
+        MeshData mesh = GenerateLoadModelMesh(scene, color);
 
         std::cout << "[2] Load Albedo\n";
-        TextureData Texture = LoadModelTextureData(FileLocate, aiTextureType_BASE_COLOR, VK_FORMAT_R8G8B8A8_SRGB);
+        TextureData Texture = LoadModelTextureData(scene, modelDir, aiTextureType_BASE_COLOR, VK_FORMAT_R8G8B8A8_SRGB);
 
         std::cout << "[3] Load Normal\n";
-        TextureData normalTextures = LoadModelTextureData(FileLocate, aiTextureType_NORMALS, VK_FORMAT_R8G8B8A8_UNORM);
+        TextureData normalTextures = LoadModelTextureData(scene, modelDir, aiTextureType_NORMALS, VK_FORMAT_R8G8B8A8_UNORM);
 
         std::cout << "[4] Load MR\n";
-        TextureData mrTexture = LoadModelTextureData(FileLocate, aiTextureType_METALNESS, VK_FORMAT_R8G8B8A8_UNORM);
+        TextureData mrTexture = LoadModelTextureData(scene, modelDir, aiTextureType_METALNESS, VK_FORMAT_R8G8B8A8_UNORM);
 
         std::cout << "[5] Load AO\n";
-        TextureData aoTexture = LoadModelTextureData(FileLocate, aiTextureType_AMBIENT_OCCLUSION, VK_FORMAT_R8G8B8A8_UNORM);
+        TextureData aoTexture = LoadModelTextureData(scene, modelDir, aiTextureType_AMBIENT_OCCLUSION, VK_FORMAT_R8G8B8A8_UNORM);
 
         std::cout << "[6] Done\n";
 

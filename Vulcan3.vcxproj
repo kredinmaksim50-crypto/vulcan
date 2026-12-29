@@ -111,7 +111,8 @@
       <PreprocessorDefinitions>NOMINMAX</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>C:\VulkanSDK\1.4.357.0\Include;E:\c++ 3D\Vulcan3\glm-1.0.3;E:\c++ 3D\Vulcan3\glfw-3.5.1.bin.WIN64\include;E:\c++ 3D\Vulcan3\vulcan\HelpLib\Dear_UI;E:\c++ 3D\Vulcan3\vulcan\HelpLib\Dear_UI\backends;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(VULKAN_SDK)\Include;$(ProjectDir)glm-1.0.3;$(ProjectDir)glfw-3.5.1.bin.WIN64\include;$(ProjectDir)vulcan\HelpLib\Dear_UI;$(ProjectDir)vulcan\HelpLib\Dear_UI\backends;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <ShowIncludes>true</ShowIncludes>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -133,7 +134,7 @@
       <PreprocessorDefinitions>NOMINMAX</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>C:\VulkanSDK\1.4.357.0\Include;E:\c++ 3D\Vulcan3\glm-1.0.3;E:\c++ 3D\Vulcan3\glfw-3.5.1.bin.WIN64\include;E:\c++ 3D\Vulcan3\vulcan\HelpLib\Dear_UI;E:\c++ 3D\Vulcan3\vulcan\HelpLib\Dear_UI\backends;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(VULKAN_SDK)\Include;$(ProjectDir)glm-1.0.3;$(ProjectDir)glfw-3.5.1.bin.WIN64\include;$(ProjectDir)vulcan\HelpLib\Dear_UI;$(ProjectDir)vulcan\HelpLib\Dear_UI\backends;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -158,7 +159,7 @@
     <ClCompile Include="vulcan\HelpLib\Dear_UI\imgui_widgets.cpp" />
     <ClCompile Include="vulcan\Pipeline\Pipeline.cpp" />
     <ClCompile Include="vulcan\Pipeline\ShadowPipeline.cpp" />
-    <ClCompile Include="vulcan\render\drawFrame.h" />
+    <ClInclude Include="vulcan\render\drawFrame.h" />
     <ClCompile Include="vulcan\scene\Camera.cpp" />
     <ClCompile Include="vulcan\scene\models\HelperModel2Level\HelperModel2Level.cpp" />
     <ClCompile Include="vulcan\scene\models\LoadModel.cpp" />
